@@ -1,6 +1,8 @@
 {
   "Chess Club": {
     "description": "Learn strategies and compete in chess tournaments",
+    "category": "Academic",
+    "start_time": "15:30",
     "schedule": "Fridays, 3:30 PM - 5:00 PM",
     "max_participants": 12,
     "participants": [
@@ -10,6 +12,8 @@
   },
   "Programming Class": {
     "description": "Learn programming fundamentals and build software projects",
+    "category": "Academic",
+    "start_time": "15:30",
     "schedule": "Tuesdays and Thursdays, 3:30 PM - 4:30 PM",
     "max_participants": 20,
     "participants": [
@@ -17,8 +21,16 @@
       "sophia@mergington.edu"
     ]
   },
+  "GitHub Skills": {
+    "description": "Learn practical coding and collaboration skills with GitHub and prepare for GitHub Certifications",
+    "schedule": "To be announced",
+    "max_participants": 20,
+    "participants": []
+  },
   "Gym Class": {
     "description": "Physical education and sports activities",
+    "category": "Sports",
+    "start_time": "14:00",
     "schedule": "Mondays, Wednesdays, Fridays, 2:00 PM - 3:00 PM",
     "max_participants": 30,
     "participants": [
@@ -28,6 +40,8 @@
   },
   "Soccer Team": {
     "description": "Join the school soccer team and compete in matches",
+    "category": "Sports",
+    "start_time": "16:00",
     "schedule": "Tuesdays and Thursdays, 4:00 PM - 5:30 PM",
     "max_participants": 22,
     "participants": [
@@ -37,6 +51,8 @@
   },
   "Basketball Team": {
     "description": "Practice and play basketball with the school team",
+    "category": "Sports",
+    "start_time": "15:30",
     "schedule": "Wednesdays and Fridays, 3:30 PM - 5:00 PM",
     "max_participants": 15,
     "participants": [
@@ -46,6 +62,8 @@
   },
   "Art Club": {
     "description": "Explore your creativity through painting and drawing",
+    "category": "Arts",
+    "start_time": "15:30",
     "schedule": "Thursdays, 3:30 PM - 5:00 PM",
     "max_participants": 15,
     "participants": [
@@ -55,6 +73,8 @@
   },
   "Drama Club": {
     "description": "Act, direct, and produce plays and performances",
+    "category": "Arts",
+    "start_time": "16:00",
     "schedule": "Mondays and Wednesdays, 4:00 PM - 5:30 PM",
     "max_participants": 20,
     "participants": [
@@ -64,6 +84,8 @@
   },
   "Math Club": {
     "description": "Solve challenging problems and participate in math competitions",
+    "category": "Academic",
+    "start_time": "15:30",
     "schedule": "Tuesdays, 3:30 PM - 4:30 PM",
     "max_participants": 10,
     "participants": [
@@ -73,6 +95,8 @@
   },
   "Debate Team": {
     "description": "Develop public speaking and argumentation skills",
+    "category": "Academic",
+    "start_time": "16:00",
     "schedule": "Fridays, 4:00 PM - 5:30 PM",
     "max_participants": 12,
     "participants": [

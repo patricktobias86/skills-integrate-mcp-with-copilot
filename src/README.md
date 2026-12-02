@@ -7,6 +7,7 @@ A simple FastAPI application for viewing and managing extracurricular activities
 - View all available extracurricular activities
 - Teachers can sign up and unregister students after logging in
 - Everyone can view activity participants
+- Search activities, filter by category, and sort by name or start time
 
 ## Getting Started
 
@@ -63,7 +64,9 @@ The application uses a simple data model with meaningful identifiers:
 1. **Activities** - Uses activity name as identifier:
 
    - Description
+   - Category
    - Schedule
+   - Start time (24-hour `HH:MM`, for sorting recurring activities by time of day)
    - Maximum number of participants allowed
    - List of student emails who are signed up
 
