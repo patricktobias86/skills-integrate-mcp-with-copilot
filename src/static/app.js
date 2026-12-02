@@ -3,15 +3,98 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const signupContainer = document.getElementById("signup-container");
+  const userButton = document.getElementById("user-button");
+  const userMenu = document.getElementById("user-menu-options");
+  const loginButton = document.getElementById("login-button");
+  const logoutButton = document.getElementById("logout-button");
+  const loginDialog = document.getElementById("login-dialog");
+  const loginForm = document.getElementById("login-form");
+  const loginError = document.getElementById("login-error");
+  let token = sessionStorage.getItem("teacherToken");
+  let loggedIn = false;
+  let fetchVersion = 0;
+
+  function escapeHTML(value) {
+    const element = document.createElement("div");
+    element.textContent = value;
+    return element.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function setUser(username) {
+    loggedIn = Boolean(username);
+    document.getElementById("current-user").textContent = username || "";
+    signupContainer.classList.toggle("hidden", !loggedIn);
+    loginButton.classList.toggle("hidden", loggedIn);
+    logoutButton.classList.toggle("hidden", !loggedIn);
+    fetchActivities();
+  }
+
+  function clearSession() {
+    token = null;
+    sessionStorage.removeItem("teacherToken");
+    setUser(null);
+  }
+
+  userButton.addEventListener("click", () => {
+    const hidden = userMenu.classList.toggle("hidden");
+    userButton.setAttribute("aria-expanded", String(!hidden));
+  });
+
+  loginButton.addEventListener("click", () => {
+    loginError.classList.add("hidden");
+    loginDialog.showModal();
+  });
+  document.getElementById("cancel-login").addEventListener("click", () => loginDialog.close());
+  loginDialog.addEventListener("close", () => loginForm.reset());
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("username").value,
+          password: document.getElementById("password").value,
+        }),
+      });
+      if (!response.ok) throw new Error("Invalid username or password");
+      const result = await response.json();
+      token = result.token;
+      sessionStorage.setItem("teacherToken", token);
+      setUser(result.username);
+      loginDialog.close();
+    } catch (error) {
+      loginError.textContent = error.message || "Login failed. Please try again.";
+      loginError.classList.remove("hidden");
+    }
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/auth/logout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!response.ok && response.status !== 401) throw new Error("Logout failed");
+      clearSession();
+    } catch (error) {
+      alert("Logout failed. Please try again.");
+    }
+  });
 
   // Function to fetch activities from API
   async function fetchActivities() {
+    const version = ++fetchVersion;
     try {
       const response = await fetch("/activities");
       const activities = await response.json();
+      if (version !== fetchVersion) return;
 
       // Clear loading message
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -30,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 ${details.participants
                   .map(
                     (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
+                      `<li><span class="participant-email">${escapeHTML(email)}</span>${loggedIn ? `<button class="delete-btn" aria-label="Unregister ${escapeHTML(email)}" data-activity="${escapeHTML(name)}" data-email="${escapeHTML(email)}">❌</button>` : ""}</li>`
                   )
                   .join("")}
               </ul>
@@ -38,9 +121,9 @@ document.addEventListener("DOMContentLoaded", () => {
             : `<p><em>No participants yet</em></p>`;
 
         activityCard.innerHTML = `
-          <h4>${name}</h4>
-          <p>${details.description}</p>
-          <p><strong>Schedule:</strong> ${details.schedule}</p>
+          <h4>${escapeHTML(name)}</h4>
+          <p>${escapeHTML(details.description)}</p>
+          <p><strong>Schedule:</strong> ${escapeHTML(details.schedule)}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
           <div class="participants-container">
             ${participantsHTML}
@@ -61,6 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
         button.addEventListener("click", handleUnregister);
       });
     } catch (error) {
+      if (version !== fetchVersion) return;
       activitiesList.innerHTML =
         "<p>Failed to load activities. Please try again later.</p>";
       console.error("Error fetching activities:", error);
@@ -80,6 +164,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: { Authorization: "Bearer " + token },
         }
       );
 
@@ -92,6 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Refresh activities list to show updated participants
         fetchActivities();
       } else {
+        if (response.status === 401) clearSession();
         messageDiv.textContent = result.detail || "An error occurred";
         messageDiv.className = "error";
       }
@@ -124,6 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: { Authorization: "Bearer " + token },
         }
       );
 
@@ -137,6 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Refresh activities list to show updated participants
         fetchActivities();
       } else {
+        if (response.status === 401) clearSession();
         messageDiv.textContent = result.detail || "An error occurred";
         messageDiv.className = "error";
       }
@@ -156,5 +244,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Initialize app
-  fetchActivities();
+  if (token) {
+    fetch("/auth/session", { headers: { Authorization: "Bearer " + token } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Session expired");
+        setUser((await response.json()).username);
+      })
+      .catch(clearSession);
+  } else {
+    setUser(null);
+  }
 });
