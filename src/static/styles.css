@@ -119,6 +119,23 @@ section h3 {
   color: var(--green);
 }
 
+.activity-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.activity-toolbar .form-group {
+  flex: 1 1 130px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.activity-toolbar .form-group:first-child {
+  flex-basis: 100%;
+}
+
 #activities-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
