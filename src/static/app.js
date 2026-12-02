@@ -1,114 +1,192 @@
 document.addEventListener("DOMContentLoaded", () => {
   const activitiesList = document.getElementById("activities-list");
-  const activitySelect = document.getElementById("activity");
-  const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
   const searchInput = document.getElementById("activity-search");
   const categoryFilter = document.getElementById("category-filter");
   const sortSelect = document.getElementById("activity-sort");
-  let activities = null;
+  let activities = {};
+  let messageTimeout;
 
-  // Function to fetch activities from API
+  function showMessage(message, type) {
+    messageDiv.textContent = message;
+    messageDiv.className = `message ${type}`;
+    clearTimeout(messageTimeout);
+    messageTimeout = setTimeout(
+      () => messageDiv.classList.add("hidden"),
+      5000
+    );
+  }
+
   async function fetchActivities() {
     try {
       const response = await fetch("/activities");
       if (!response.ok) throw new Error("Failed to fetch activities");
       activities = await response.json();
 
-      const selectedActivity = activitySelect.value;
       const selectedCategory = categoryFilter.value;
-      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
-      categoryFilter.innerHTML = '<option value="">All categories</option>';
-
-      Object.keys(activities).sort((a, b) => a.localeCompare(b)).forEach((name) => {
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        activitySelect.appendChild(option);
-      });
-      activitySelect.value = selectedActivity;
-
-      [...new Set(Object.values(activities).map((details) => details.category))]
+      categoryFilter.replaceChildren(new Option("All categories", ""));
+      [...new Set(
+        Object.values(activities).map((details) => details.category || "Other")
+      )]
         .sort((a, b) => a.localeCompare(b))
         .forEach((category) => {
-          const option = document.createElement("option");
-          option.value = category;
-          option.textContent = category;
-          categoryFilter.appendChild(option);
+          categoryFilter.add(new Option(category, category));
         });
       categoryFilter.value = selectedCategory;
       renderActivities();
     } catch (error) {
-      activities = null;
-      activitiesList.innerHTML =
-        "<p>Failed to load activities. Please try again later.</p>";
+      activitiesList.textContent =
+        "Failed to load activities. Please try again later.";
       console.error("Error fetching activities:", error);
     }
   }
 
   function renderActivities() {
-    if (!activities) return;
-
     const query = searchInput.value.trim().toLowerCase();
     const matchingActivities = Object.entries(activities)
-      .filter(([name, details]) =>
-        (!categoryFilter.value || details.category === categoryFilter.value) &&
-        [name, details.description, details.schedule, details.category]
-          .some((value) => value.toLowerCase().includes(query))
-      )
+      .filter(([name, details]) => {
+        const category = details.category || "Other";
+        const matchesCategory =
+          !categoryFilter.value || category === categoryFilter.value;
+        const searchableValues = [
+          name,
+          details.description || "",
+          details.schedule || "",
+          category,
+        ];
+        return (
+          matchesCategory &&
+          searchableValues.some((value) =>
+            value.toLowerCase().includes(query)
+          )
+        );
+      })
       .sort(([nameA, detailsA], [nameB, detailsB]) => {
         if (sortSelect.value === "time") {
-          return detailsA.start_time.localeCompare(detailsB.start_time) || nameA.localeCompare(nameB);
+          const timeA = detailsA.start_time || "99:99";
+          const timeB = detailsB.start_time || "99:99";
+          return timeA.localeCompare(timeB) || nameA.localeCompare(nameB);
         }
         return nameA.localeCompare(nameB);
       });
 
-    activitiesList.innerHTML = "";
+    activitiesList.replaceChildren();
     if (matchingActivities.length === 0) {
-      activitiesList.innerHTML = "<p>No activities match your search and filters.</p>";
+      const emptyMessage = document.createElement("p");
+      emptyMessage.textContent = "No activities match your search and filters.";
+      activitiesList.appendChild(emptyMessage);
       return;
     }
 
     matchingActivities.forEach(([name, details]) => {
       const activityCard = document.createElement("div");
       activityCard.className = "activity-card";
-
       const spotsLeft =
         details.max_participants - details.participants.length;
 
-      // Create participants HTML with delete icons instead of bullet points
-      const participantsHTML =
-        details.participants.length > 0
-          ? `<div class="participants-section">
-              <h5>Participants:</h5>
-              <ul class="participants-list">
-                ${details.participants
-                  .map(
-                    (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
-                  )
-                  .join("")}
-              </ul>
-            </div>`
-          : `<p><em>No participants yet</em></p>`;
+      const title = document.createElement("h4");
+      title.textContent = name;
+      activityCard.appendChild(title);
 
-      activityCard.innerHTML = `
-          <h4>${name}</h4>
-          <p>${details.description}</p>
-          <p><strong>Category:</strong> ${details.category}</p>
-          <p><strong>Schedule:</strong> ${details.schedule}</p>
-          <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
-          <div class="participants-container">
-            ${participantsHTML}
-          </div>
-        `;
+      const description = document.createElement("p");
+      description.textContent = details.description;
+      activityCard.appendChild(description);
 
+      const category = document.createElement("p");
+      const categoryLabel = document.createElement("strong");
+      categoryLabel.textContent = "Category: ";
+      category.append(
+        categoryLabel,
+        document.createTextNode(details.category || "Other")
+      );
+      activityCard.appendChild(category);
+
+      const schedule = document.createElement("p");
+      const scheduleLabel = document.createElement("strong");
+      scheduleLabel.textContent = "Schedule: ";
+      schedule.append(
+        scheduleLabel,
+        document.createTextNode(details.schedule || "To be announced")
+      );
+      activityCard.appendChild(schedule);
+
+      const availability = document.createElement("p");
+      const availabilityLabel = document.createElement("strong");
+      availabilityLabel.textContent = "Availability: ";
+      availability.append(
+        availabilityLabel,
+        document.createTextNode(`${spotsLeft} spots left`)
+      );
+      activityCard.appendChild(availability);
+
+      const registerButton = document.createElement("button");
+      registerButton.type = "button";
+      registerButton.className = "register-btn";
+      registerButton.textContent = "Register student";
+
+      const signupForm = document.createElement("form");
+      signupForm.className = "signup-form hidden";
+      const emailLabel = document.createElement("label");
+      emailLabel.textContent = "Student email";
+      const emailInput = document.createElement("input");
+      emailInput.type = "email";
+      emailInput.required = true;
+      emailInput.placeholder = "your-email@mergington.edu";
+      emailInput.autocomplete = "email";
+      emailLabel.appendChild(emailInput);
+      const submitButton = document.createElement("button");
+      submitButton.type = "submit";
+      submitButton.textContent = "Add student";
+      signupForm.append(emailLabel, submitButton);
+
+      registerButton.addEventListener("click", () => {
+        signupForm.classList.toggle("hidden");
+        if (!signupForm.classList.contains("hidden")) emailInput.focus();
+      });
+
+      signupForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        handleSignup(name, emailInput.value);
+      });
+
+      activityCard.append(registerButton, signupForm);
+
+      const participantsContainer = document.createElement("div");
+      participantsContainer.className = "participants-container";
+      if (details.participants.length > 0) {
+        const participantsSection = document.createElement("div");
+        participantsSection.className = "participants-section";
+        const participantsHeading = document.createElement("h5");
+        participantsHeading.textContent = "Participants:";
+        const participantsList = document.createElement("ul");
+        participantsList.className = "participants-list";
+
+        details.participants.forEach((email) => {
+          const participant = document.createElement("li");
+          const participantEmail = document.createElement("span");
+          participantEmail.className = "participant-email";
+          participantEmail.textContent = email;
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "delete-btn";
+          deleteButton.textContent = "❌";
+          deleteButton.setAttribute("aria-label", `Unregister ${email}`);
+          deleteButton.addEventListener("click", () =>
+            handleUnregister(name, email)
+          );
+          participant.append(participantEmail, deleteButton);
+          participantsList.appendChild(participant);
+        });
+
+        participantsSection.append(participantsHeading, participantsList);
+        participantsContainer.appendChild(participantsSection);
+      } else {
+        const noParticipants = document.createElement("p");
+        noParticipants.textContent = "No participants yet";
+        participantsContainer.appendChild(noParticipants);
+      }
+      activityCard.appendChild(participantsContainer);
       activitiesList.appendChild(activityCard);
-    });
-
-    // Add event listeners to delete buttons
-    document.querySelectorAll(".delete-btn").forEach((button) => {
-      button.addEventListener("click", handleUnregister);
     });
   }
 
@@ -116,94 +194,49 @@ document.addEventListener("DOMContentLoaded", () => {
   categoryFilter.addEventListener("change", renderActivities);
   sortSelect.addEventListener("change", renderActivities);
 
-  // Handle unregister functionality
-  async function handleUnregister(event) {
-    const button = event.target;
-    const activity = button.getAttribute("data-activity");
-    const email = button.getAttribute("data-email");
-
+  async function handleUnregister(activity, email) {
     try {
       const response = await fetch(
         `/activities/${encodeURIComponent(
           activity
         )}/unregister?email=${encodeURIComponent(email)}`,
-        {
-          method: "DELETE",
-        }
+        { method: "DELETE" }
       );
-
       const result = await response.json();
 
       if (response.ok) {
-        messageDiv.textContent = result.message;
-        messageDiv.className = "success";
-
-        // Refresh activities list to show updated participants
-        fetchActivities();
+        showMessage(result.message, "success");
+        await fetchActivities();
       } else {
-        messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
+        showMessage(result.detail || "An error occurred", "error");
       }
-
-      messageDiv.classList.remove("hidden");
-
-      // Hide message after 5 seconds
-      setTimeout(() => {
-        messageDiv.classList.add("hidden");
-      }, 5000);
     } catch (error) {
-      messageDiv.textContent = "Failed to unregister. Please try again.";
-      messageDiv.className = "error";
-      messageDiv.classList.remove("hidden");
+      showMessage("Failed to unregister. Please try again.", "error");
       console.error("Error unregistering:", error);
     }
   }
 
-  // Handle form submission
-  signupForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const email = document.getElementById("email").value;
-    const activity = document.getElementById("activity").value;
-
+  async function handleSignup(activity, email) {
     try {
       const response = await fetch(
         `/activities/${encodeURIComponent(
           activity
         )}/signup?email=${encodeURIComponent(email)}`,
-        {
-          method: "POST",
-        }
+        { method: "POST" }
       );
-
       const result = await response.json();
 
       if (response.ok) {
-        messageDiv.textContent = result.message;
-        messageDiv.className = "success";
-        signupForm.reset();
-
-        // Refresh activities list to show updated participants
-        fetchActivities();
+        showMessage(result.message, "success");
+        await fetchActivities();
       } else {
-        messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
+        showMessage(result.detail || "An error occurred", "error");
       }
-
-      messageDiv.classList.remove("hidden");
-
-      // Hide message after 5 seconds
-      setTimeout(() => {
-        messageDiv.classList.add("hidden");
-      }, 5000);
     } catch (error) {
-      messageDiv.textContent = "Failed to sign up. Please try again.";
-      messageDiv.className = "error";
-      messageDiv.classList.remove("hidden");
+      showMessage("Failed to sign up. Please try again.", "error");
       console.error("Error signing up:", error);
     }
-  });
+  }
 
-  // Initialize app
   fetchActivities();
 });
